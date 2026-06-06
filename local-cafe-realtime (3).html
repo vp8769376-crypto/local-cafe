@@ -1,0 +1,1827 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Local Cafe - Management System (Live)</title>
+
+<!-- ═══════════════════════════════════════════════════════════
+     🔥 FIREBASE REAL-TIME SETUP
+     ───────────────────────────────────────────────────────────
+     STEP 1: Go to https://firebase.google.com → Get Started
+     STEP 2: Create project → Firestore Database → Test mode
+     STEP 3: Project Settings → Web App → Copy firebaseConfig
+     STEP 4: Paste your values below (replace the placeholder strings)
+     ═══════════════════════════════════════════════════════════ -->
+<script type="module" crossorigin>
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+  import {
+    getFirestore, collection, doc,
+    addDoc, setDoc, updateDoc, deleteDoc,
+    onSnapshot, query, orderBy, getDocs
+  } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+  // ▼▼▼ PASTE YOUR FIREBASE CONFIG HERE ▼▼▼
+  const firebaseConfig = {
+    apiKey:            "AIzaSyD2QibJkJyCPjTiMlETg6rh66xDvO2TVBY",
+    authDomain:        "local-cafe-edcbe.firebaseapp.com",
+    projectId:         "local-cafe-edcbe",
+    storageBucket:     "local-cafe-edcbe.firebasestorage.app",
+    messagingSenderId: "761829731963",
+    appId:             "1:761829731963:web:10475f5d6fa2c8e99b7cde"
+  };
+  // ▲▲▲ END OF CONFIG ▲▲▲
+
+  // Check if config is filled in
+  const isConfigured = firebaseConfig.apiKey !== "PASTE_YOUR_apiKey_HERE" && firebaseConfig.apiKey.length > 10;
+
+  if (isConfigured) {
+    const app = initializeApp(firebaseConfig);
+    const db  = getFirestore(app);
+
+    // Expose db and helpers to global scope
+    window._db = db;
+    window._col = collection;
+    window._doc = doc;
+    window._addDoc = addDoc;
+    window._setDoc = setDoc;
+    window._updateDoc = updateDoc;
+    window._deleteDoc = deleteDoc;
+    window._onSnapshot = onSnapshot;
+    window._query = query;
+    window._orderBy = orderBy;
+    window._getDocs = getDocs;
+    window._firebaseReady = true;
+
+    console.log("✅ Firebase connected!");
+  } else {
+    window._firebaseReady = false;
+    console.warn("⚠️ Firebase not configured — running in offline mode (data resets on refresh).");
+  }
+</script>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0f0d0a;
+    --surface: #1a1612;
+    --surface2: #241f19;
+    --surface3: #2e2820;
+    --accent: #c8924a;
+    --accent2: #e8b87a;
+    --accent3: #f0d4a8;
+    --green: #4caf7d;
+    --red: #e05252;
+    --orange: #e8922a;
+    --blue: #4a90c8;
+    --text: #f0ebe3;
+    --text2: #b8a898;
+    --text3: #7a6a5a;
+    --border: #3a3028;
+    --shadow: 0 8px 32px rgba(0,0,0,0.5);
+    --radius: 12px;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { font-family:'DM Sans',sans-serif; background:var(--bg); color:var(--text); min-height:100vh; overflow-x:hidden; }
+  h1,h2,h3,h4 { font-family:'Playfair Display',serif; }
+
+  /* SCROLLBAR */
+  ::-webkit-scrollbar { width:6px; height:6px; }
+  ::-webkit-scrollbar-track { background:var(--surface); }
+  ::-webkit-scrollbar-thumb { background:var(--border); border-radius:3px; }
+
+  /* PIN SCREEN */
+  #loginPage {
+    min-height:100vh; display:flex; align-items:center; justify-content:center;
+    background: radial-gradient(ellipse at 30% 40%, #2a1f0f 0%, #0f0d0a 60%);
+    position:relative; overflow:hidden;
+    flex-direction:column; gap:0;
+  }
+  #loginPage::before {
+    content:''; position:absolute; inset:0;
+    background: url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23c8924a' fill-opacity='0.04'%3E%3Ccircle cx='30' cy='30' r='2'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+  }
+  .pin-logo { text-align:center; margin-bottom:8px; position:relative; }
+  .pin-logo .icon { font-size:48px; margin-bottom:8px; display:block; }
+  .pin-logo h1 { font-family:'Playfair Display',serif; font-size:28px; color:var(--accent); letter-spacing:1px; }
+  .pin-logo p { color:var(--text3); font-size:11px; margin-top:4px; letter-spacing:4px; text-transform:uppercase; }
+  .pin-box {
+    background:var(--surface); border:1px solid var(--border);
+    border-radius:20px; padding:40px 48px; width:100%; max-width:340px;
+    box-shadow:var(--shadow); position:relative; animation:fadeUp .5s ease;
+    display:flex; flex-direction:column; align-items:center; gap:0;
+  }
+  .pin-dots { display:flex; gap:18px; margin:28px 0 32px; }
+  .pin-dot {
+    width:14px; height:14px; border-radius:50%;
+    border:2px solid var(--border); transition:all .2s;
+  }
+  .pin-dot.filled { background:var(--accent); border-color:var(--accent); }
+  .pin-dot.err { background:var(--red); border-color:var(--red); }
+  .pin-pad { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; width:228px; }
+  .pin-key {
+    background:var(--surface2); border:1px solid var(--border);
+    border-radius:10px; padding:16px; font-family:'Playfair Display',serif;
+    font-size:22px; color:var(--text); text-align:center; cursor:pointer;
+    transition:all .15s; user-select:none;
+  }
+  .pin-key:hover { background:var(--surface3); border-color:var(--accent); color:var(--accent2); }
+  .pin-key:active { transform:scale(.94); }
+  .pin-key.del { font-size:13px; font-family:'DM Sans',sans-serif; color:var(--text2); font-weight:500; }
+  .pin-key.zero { grid-column:2; }
+  .pin-err { color:var(--red); font-size:12px; height:18px; text-align:center; margin-top:12px; }
+  .error-msg { color:var(--red); font-size:13px; text-align:center; margin-top:12px; display:none; }
+
+  /* MAIN APP */
+  #app { display:none; }
+  .sidebar {
+    position:fixed; left:0; top:0; bottom:0; width:220px;
+    background:var(--surface); border-right:1px solid var(--border);
+    display:flex; flex-direction:column; z-index:100;
+    transition:transform .3s;
+  }
+  .sidebar-logo { padding:24px 20px 16px; border-bottom:1px solid var(--border); }
+  .sidebar-logo h2 { font-size:20px; color:var(--accent); }
+  .sidebar-logo p { color:var(--text3); font-size:11px; margin-top:2px; }
+  .sidebar-nav { flex:1; padding:12px 0; overflow-y:auto; }
+  .nav-item {
+    display:flex; align-items:center; gap:10px; padding:10px 20px;
+    cursor:pointer; color:var(--text2); font-size:14px; font-weight:500;
+    transition:all .15s; border-left:3px solid transparent;
+  }
+  .nav-item:hover { background:var(--surface2); color:var(--text); }
+  .nav-item.active { background:var(--surface2); color:var(--accent); border-left-color:var(--accent); }
+  .nav-item span.icon { font-size:18px; }
+  .sidebar-footer { padding:16px 20px; border-top:1px solid var(--border); }
+  .sidebar-user { display:flex; align-items:center; gap:10px; margin-bottom:12px; }
+  .avatar { width:36px; height:36px; background:var(--accent); border-radius:50%; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:14px; color:#0f0d0a; }
+  .user-info p { font-size:13px; font-weight:600; }
+  .user-info span { font-size:11px; color:var(--text3); }
+  .btn-logout { width:100%; padding:8px; background:var(--surface3); border:1px solid var(--border); border-radius:6px; color:var(--text2); font-family:'DM Sans',sans-serif; font-size:13px; cursor:pointer; transition:all .2s; }
+  .btn-logout:hover { border-color:var(--red); color:var(--red); }
+
+  .main-content { margin-left:220px; min-height:100vh; }
+  .topbar {
+    background:var(--surface); border-bottom:1px solid var(--border);
+    padding:16px 28px; display:flex; align-items:center; justify-content:space-between;
+    position:sticky; top:0; z-index:90;
+  }
+  .topbar h2 { font-size:20px; }
+  .topbar-right { display:flex; align-items:center; gap:16px; }
+  .topbar-badge { background:var(--surface2); border:1px solid var(--border); border-radius:20px; padding:6px 14px; font-size:13px; color:var(--text2); }
+  .hamburger { display:none; background:none; border:none; color:var(--text); font-size:22px; cursor:pointer; }
+
+  .page { display:none; padding:28px; animation:fadeIn .3s ease; }
+  .page.active { display:block; }
+
+  /* DASHBOARD */
+  .stats-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:16px; margin-bottom:28px; }
+  .stat-card {
+    background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
+    padding:20px; position:relative; overflow:hidden;
+  }
+  .stat-card::before { content:''; position:absolute; top:0; right:0; width:80px; height:80px; border-radius:0 0 0 80px; opacity:.1; }
+  .stat-card.green::before { background:var(--green); }
+  .stat-card.red::before { background:var(--red); }
+  .stat-card.orange::before { background:var(--orange); }
+  .stat-card.blue::before { background:var(--blue); }
+  .stat-label { font-size:12px; color:var(--text3); font-weight:500; letter-spacing:.5px; text-transform:uppercase; margin-bottom:8px; }
+  .stat-value { font-size:28px; font-family:'Playfair Display',serif; color:var(--text); }
+  .stat-sub { font-size:12px; color:var(--text3); margin-top:4px; }
+  .stat-icon { position:absolute; top:16px; right:16px; font-size:28px; opacity:.6; }
+
+  .dashboard-grid { display:grid; grid-template-columns:2fr 1fr; gap:20px; }
+  .card { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:20px; }
+  .card-header { display:flex; align-items:center; justify-content:space-between; margin-bottom:16px; }
+  .card-header h3 { font-size:16px; }
+  .badge { padding:4px 10px; border-radius:20px; font-size:11px; font-weight:600; }
+  .badge-green { background:rgba(76,175,125,.15); color:var(--green); }
+  .badge-orange { background:rgba(232,146,42,.15); color:var(--orange); }
+  .badge-red { background:rgba(224,82,82,.15); color:var(--red); }
+  .badge-blue { background:rgba(74,144,200,.15); color:var(--blue); }
+
+  /* TABLE GRID */
+  .tables-controls { display:flex; gap:12px; margin-bottom:20px; flex-wrap:wrap; align-items:center; }
+  .filter-btn { padding:7px 16px; border-radius:20px; border:1px solid var(--border); background:var(--surface); color:var(--text2); font-family:'DM Sans',sans-serif; font-size:13px; cursor:pointer; transition:all .2s; }
+  .filter-btn.active, .filter-btn:hover { background:var(--accent); border-color:var(--accent); color:#0f0d0a; }
+  .tables-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(130px,1fr)); gap:14px; }
+  .table-card {
+    background:var(--surface); border:2px solid var(--border);
+    border-radius:var(--radius); padding:18px 12px; text-align:center;
+    cursor:pointer; transition:all .2s; position:relative; overflow:hidden;
+  }
+  .table-card:hover { transform:translateY(-2px); box-shadow:0 8px 20px rgba(0,0,0,.3); }
+  .table-card.available { border-color:rgba(76,175,125,.4); }
+  .table-card.available:hover { border-color:var(--green); }
+  .table-card.occupied { border-color:rgba(224,82,82,.4); }
+  .table-card.occupied:hover { border-color:var(--red); }
+  .table-card.billing { border-color:rgba(232,146,42,.4); }
+  .table-card.billing:hover { border-color:var(--orange); }
+  .table-card.reserved { border-color:rgba(74,144,200,.4); }
+  .table-number { font-family:'Playfair Display',serif; font-size:22px; font-weight:700; margin-bottom:6px; }
+  .table-status-dot { width:8px; height:8px; border-radius:50%; margin:0 auto 6px; }
+  .available .table-status-dot { background:var(--green); }
+  .occupied .table-status-dot { background:var(--red); }
+  .billing .table-status-dot { background:var(--orange); }
+  .reserved .table-status-dot { background:var(--blue); }
+  .table-info { font-size:11px; color:var(--text3); }
+  .table-amount { font-size:13px; color:var(--accent); font-weight:600; margin-top:4px; }
+
+  /* ORDER MODAL */
+  .modal-overlay {
+    position:fixed; inset:0; background:rgba(0,0,0,.7);
+    display:flex; align-items:center; justify-content:center;
+    z-index:1000; padding:16px; display:none;
+    backdrop-filter:blur(4px);
+  }
+  .modal-overlay.open { display:flex; }
+  .modal {
+    background:var(--surface); border:1px solid var(--border);
+    border-radius:20px; width:100%; max-width:900px;
+    max-height:90vh; display:flex; flex-direction:column;
+    animation:fadeUp .3s ease;
+  }
+  .modal-header {
+    padding:20px 24px; border-bottom:1px solid var(--border);
+    display:flex; align-items:center; justify-content:space-between;
+  }
+  .modal-header h3 { font-size:18px; }
+  .modal-body { flex:1; overflow:hidden; display:flex; min-height:0; }
+  .modal-close { background:none; border:none; color:var(--text3); font-size:22px; cursor:pointer; }
+  .modal-close:hover { color:var(--text); }
+
+  .menu-panel { flex:1; overflow-y:auto; padding:16px; border-right:1px solid var(--border); }
+  .order-panel { width:300px; display:flex; flex-direction:column; }
+  .order-items { flex:1; overflow-y:auto; padding:16px; }
+  .order-footer { padding:16px; border-top:1px solid var(--border); }
+
+  .menu-cats { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px; }
+  .cat-btn { padding:5px 12px; border-radius:20px; border:1px solid var(--border); background:transparent; color:var(--text2); font-family:'DM Sans',sans-serif; font-size:12px; cursor:pointer; transition:all .2s; }
+  .cat-btn.active { background:var(--accent); border-color:var(--accent); color:#0f0d0a; }
+  .menu-items-grid { display:grid; grid-template-columns:repeat(2,1fr); gap:10px; }
+  .menu-item-btn {
+    background:var(--surface2); border:1px solid var(--border);
+    border-radius:10px; padding:12px; cursor:pointer; text-align:left;
+    transition:all .15s;
+  }
+  .menu-item-btn:hover { border-color:var(--accent); background:var(--surface3); }
+  .menu-item-btn .name { font-size:13px; font-weight:600; margin-bottom:4px; }
+  .menu-item-btn .price { font-size:12px; color:var(--accent); }
+  .menu-item-btn .cat { font-size:10px; color:var(--text3); margin-top:2px; }
+
+  .order-list { display:flex; flex-direction:column; gap:8px; }
+  .order-row { display:flex; align-items:center; gap:8px; padding:10px; background:var(--surface2); border-radius:8px; }
+  .order-row .name { flex:1; font-size:13px; }
+  .order-row .qty-controls { display:flex; align-items:center; gap:6px; }
+  .qty-btn { width:24px; height:24px; border-radius:50%; border:1px solid var(--border); background:var(--surface); color:var(--text); cursor:pointer; font-size:14px; display:flex; align-items:center; justify-content:center; transition:all .15s; }
+  .qty-btn:hover { border-color:var(--accent); color:var(--accent); }
+  .order-row .qty { font-size:14px; font-weight:600; min-width:20px; text-align:center; }
+  .order-row .row-total { font-size:13px; color:var(--accent); min-width:60px; text-align:right; }
+  .remove-btn { background:none; border:none; color:var(--text3); cursor:pointer; font-size:16px; }
+  .remove-btn:hover { color:var(--red); }
+
+  .order-summary { font-size:13px; color:var(--text2); }
+  .order-summary .row { display:flex; justify-content:space-between; margin-bottom:6px; }
+  .order-summary .total { font-size:16px; color:var(--accent); font-weight:700; border-top:1px solid var(--border); padding-top:8px; margin-top:8px; }
+  .modal-actions { display:flex; gap:8px; margin-top:12px; }
+  .btn-sm { flex:1; padding:10px; border-radius:8px; border:none; font-family:'DM Sans',sans-serif; font-size:13px; font-weight:600; cursor:pointer; transition:all .2s; }
+  .btn-success { background:var(--green); color:#fff; }
+  .btn-success:hover { opacity:.9; }
+  .btn-danger { background:var(--red); color:#fff; }
+  .btn-danger:hover { opacity:.9; }
+  .btn-accent { background:var(--accent); color:#0f0d0a; }
+  .btn-accent:hover { background:var(--accent2); }
+  .btn-outline { background:transparent; border:1px solid var(--border); color:var(--text2); }
+  .btn-outline:hover { border-color:var(--accent); color:var(--accent); }
+
+  /* BILL MODAL */
+  .bill-box {
+    background:#fff; color:#1a1a1a; border-radius:8px;
+    padding:24px; max-width:320px; width:100%; font-family:'Courier New',monospace;
+    max-height:80vh; overflow-y:auto;
+  }
+  .bill-header { text-align:center; border-bottom:2px dashed #ccc; padding-bottom:12px; margin-bottom:12px; }
+  .bill-header h2 { font-size:18px; font-weight:700; }
+  .bill-header p { font-size:11px; margin-top:2px; color:#555; }
+  .bill-row { display:flex; justify-content:space-between; font-size:12px; margin-bottom:4px; }
+  .bill-items { border-top:1px dashed #ccc; border-bottom:1px dashed #ccc; padding:8px 0; margin:8px 0; }
+  .bill-item { display:flex; font-size:12px; margin-bottom:4px; }
+  .bill-item .n { flex:1; }
+  .bill-item .q { width:30px; text-align:center; }
+  .bill-item .p { width:60px; text-align:right; }
+  .bill-total { font-weight:700; font-size:14px; border-top:2px dashed #ccc; padding-top:8px; margin-top:8px; display:flex; justify-content:space-between; }
+  .bill-footer { text-align:center; font-size:11px; color:#777; margin-top:12px; }
+  .payment-methods { display:flex; flex-wrap:wrap; gap:8px; margin:12px 0; }
+  .pay-btn { padding:8px 12px; border-radius:6px; border:1px solid var(--border); background:var(--surface2); color:var(--text); font-family:'DM Sans',sans-serif; font-size:12px; cursor:pointer; transition:all .2s; }
+  .pay-btn.selected { background:var(--accent); border-color:var(--accent); color:#0f0d0a; font-weight:600; }
+
+  /* MENU MANAGEMENT */
+  .menu-mgmt-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:14px; margin-top:16px; }
+  .menu-mgmt-card {
+    background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
+    padding:16px; position:relative;
+  }
+  .menu-mgmt-card .item-name { font-size:15px; font-weight:600; margin-bottom:4px; }
+  .menu-mgmt-card .item-cat { font-size:11px; color:var(--text3); margin-bottom:8px; }
+  .menu-mgmt-card .item-price { font-size:18px; color:var(--accent); font-weight:700; font-family:'Playfair Display',serif; }
+  .menu-mgmt-card .item-actions { display:flex; gap:6px; margin-top:12px; }
+  .btn-tiny { padding:5px 10px; border-radius:5px; border:none; font-family:'DM Sans',sans-serif; font-size:11px; cursor:pointer; font-weight:600; }
+  .btn-edit { background:rgba(74,144,200,.2); color:var(--blue); }
+  .btn-del { background:rgba(224,82,82,.2); color:var(--red); }
+
+  /* REPORTS */
+  .reports-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:16px; margin-bottom:24px; }
+  .report-stat { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:20px; text-align:center; }
+  .report-stat .label { font-size:12px; color:var(--text3); margin-bottom:6px; text-transform:uppercase; letter-spacing:.5px; }
+  .report-stat .value { font-size:24px; font-family:'Playfair Display',serif; color:var(--accent); }
+  .table-wrap { overflow-x:auto; }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  thead th { padding:10px 14px; background:var(--surface2); color:var(--text2); text-align:left; font-weight:500; font-size:12px; text-transform:uppercase; letter-spacing:.5px; }
+  tbody td { padding:10px 14px; border-bottom:1px solid var(--border); }
+  tbody tr:hover { background:var(--surface2); }
+
+  /* SETTINGS */
+  .settings-grid { display:grid; grid-template-columns:1fr 1fr; gap:20px; }
+  .settings-section { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:24px; }
+  .settings-section h3 { font-size:16px; margin-bottom:18px; padding-bottom:10px; border-bottom:1px solid var(--border); }
+  .field { margin-bottom:16px; }
+  .field label { display:block; font-size:12px; color:var(--text2); margin-bottom:6px; font-weight:500; text-transform:uppercase; letter-spacing:.5px; }
+  .field input, .field select, .field textarea {
+    width:100%; padding:10px 14px; background:var(--surface2);
+    border:1px solid var(--border); border-radius:8px; color:var(--text);
+    font-family:'DM Sans',sans-serif; font-size:13px; outline:none;
+    transition:border-color .2s;
+  }
+  .field input:focus, .field select:focus, .field textarea:focus { border-color:var(--accent); }
+  .field textarea { resize:vertical; min-height:80px; }
+
+  /* LEGEND */
+  .legend { display:flex; gap:16px; flex-wrap:wrap; margin-bottom:16px; }
+  .legend-item { display:flex; align-items:center; gap:6px; font-size:12px; color:var(--text2); }
+  .legend-dot { width:10px; height:10px; border-radius:50%; }
+
+  /* TOAST */
+  #toast {
+    position:fixed; bottom:24px; right:24px; background:var(--surface);
+    border:1px solid var(--border); border-radius:10px; padding:12px 20px;
+    font-size:13px; z-index:9999; opacity:0; transform:translateY(10px);
+    transition:all .3s; pointer-events:none; box-shadow:var(--shadow);
+  }
+  #toast.show { opacity:1; transform:translateY(0); }
+  #toast.success { border-color:var(--green); color:var(--green); }
+  #toast.error { border-color:var(--red); color:var(--red); }
+
+  /* ANIMATIONS */
+  @keyframes fadeUp { from { opacity:0; transform:translateY(20px); } to { opacity:1; transform:translateY(0); } }
+  @keyframes fadeIn { from { opacity:0; } to { opacity:1; } }
+
+  /* RESPONSIVE */
+  @media(max-width:900px) {
+    .sidebar { transform:translateX(-100%); }
+    .sidebar.open { transform:translateX(0); }
+    .main-content { margin-left:0; }
+    .hamburger { display:block; }
+    .stats-grid { grid-template-columns:repeat(2,1fr); }
+    .dashboard-grid { grid-template-columns:1fr; }
+    .settings-grid { grid-template-columns:1fr; }
+    .reports-grid { grid-template-columns:repeat(2,1fr); }
+    .modal-body { flex-direction:column; }
+    .order-panel { width:100%; border-right:none; border-top:1px solid var(--border); }
+  }
+  @media(max-width:600px) {
+    .stats-grid { grid-template-columns:1fr 1fr; }
+    .reports-grid { grid-template-columns:1fr; }
+    .tables-grid { grid-template-columns:repeat(4,1fr); }
+    .page { padding:16px; }
+    .topbar { padding:12px 16px; }
+    .modal { border-radius:12px; }
+  }
+  .overlay-sidebar { display:none; position:fixed; inset:0; background:rgba(0,0,0,.5); z-index:99; }
+  .overlay-sidebar.open { display:block; }
+
+  /* SYNC STATUS */
+  #syncStatus {
+    display:flex; align-items:center; gap:6px;
+    padding:5px 12px; border-radius:20px; font-size:12px; font-weight:600;
+    border:1px solid var(--border); background:var(--surface2);
+    transition:all .3s;
+  }
+  #syncStatus.online { border-color:rgba(76,175,125,.5); color:var(--green); }
+  #syncStatus.offline { border-color:rgba(232,146,42,.5); color:var(--orange); }
+  #syncStatus.syncing { border-color:rgba(74,144,200,.5); color:var(--blue); }
+  .sync-dot {
+    width:7px; height:7px; border-radius:50%; background:currentColor;
+  }
+  .sync-dot.pulse { animation:pulse 1.2s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1;} 50%{opacity:.3;} }
+
+  /* FIREBASE SETUP BANNER */
+  #setupBanner {
+    background:linear-gradient(135deg,#2a1a00,#1a1200);
+    border:1px solid #c8924a55;
+    border-radius:var(--radius); padding:20px 24px;
+    margin-bottom:20px; display:none;
+  }
+  #setupBanner.show { display:block; }
+  #setupBanner h4 { color:var(--accent); font-size:15px; margin-bottom:8px; }
+  #setupBanner p { color:var(--text2); font-size:13px; line-height:1.6; }
+  #setupBanner code {
+    background:var(--surface3); padding:2px 8px; border-radius:4px;
+    font-size:12px; color:var(--accent2); font-family:monospace;
+  }
+
+  /* PRINT STYLES */
+  @media print {
+    * { visibility: hidden !important; }
+    #printArea { display: block !important; position: fixed !important; left: 0 !important; top: 0 !important; width: 100vw !important; background: white !important; z-index: 99999 !important; padding: 20px !important; }
+    #printArea, #printArea * { visibility: visible !important; }
+    .bill-box { max-height: none !important; overflow: visible !important; margin: 0 auto !important; box-shadow: none !important; border: none !important; max-width: 380px !important; }
+  }
+
+  /* ADD ITEM MODAL */
+  .add-item-modal { max-width:480px; }
+  .add-item-modal .modal-body { padding:24px; flex-direction:column; }
+
+  /* EMPTY STATE */
+  .empty { text-align:center; padding:40px; color:var(--text3); }
+  .empty .icon { font-size:48px; margin-bottom:12px; }
+
+  /* STATUS SELECT */
+  .status-select {
+    padding:4px 8px; border-radius:6px; border:1px solid var(--border);
+    background:var(--surface); color:var(--text); font-family:'DM Sans',sans-serif;
+    font-size:11px; cursor:pointer;
+  }
+
+  /* CHART BAR */
+  .chart-bars { display:flex; align-items:flex-end; gap:8px; height:120px; margin-top:12px; }
+  .bar-wrap { flex:1; display:flex; flex-direction:column; align-items:center; gap:4px; height:100%; justify-content:flex-end; }
+  .bar { width:100%; background:var(--accent); border-radius:4px 4px 0 0; opacity:.8; transition:height .5s ease; min-height:4px; }
+  .bar-label { font-size:10px; color:var(--text3); }
+  .bar-val { font-size:10px; color:var(--accent2); font-weight:600; }
+
+  .section-header { display:flex; align-items:center; justify-content:space-between; margin-bottom:20px; }
+  .section-header h2 { font-size:22px; }
+</style>
+</head>
+<body>
+
+<!-- PIN PAGE -->
+<div id="loginPage">
+  <div class="pin-logo" style="position:relative;z-index:1;margin-bottom:24px;">
+    <span class="icon">☕</span>
+    <h1>Local Cafe</h1>
+    <p>Management System</p>
+  </div>
+  <div class="pin-box">
+    <div class="pin-dots" id="pinDots">
+      <div class="pin-dot" id="pd0"></div>
+      <div class="pin-dot" id="pd1"></div>
+      <div class="pin-dot" id="pd2"></div>
+      <div class="pin-dot" id="pd3"></div>
+    </div>
+    <div class="pin-pad">
+      <div class="pin-key" onclick="pinPress('1')">1</div>
+      <div class="pin-key" onclick="pinPress('2')">2</div>
+      <div class="pin-key" onclick="pinPress('3')">3</div>
+      <div class="pin-key" onclick="pinPress('4')">4</div>
+      <div class="pin-key" onclick="pinPress('5')">5</div>
+      <div class="pin-key" onclick="pinPress('6')">6</div>
+      <div class="pin-key" onclick="pinPress('7')">7</div>
+      <div class="pin-key" onclick="pinPress('8')">8</div>
+      <div class="pin-key" onclick="pinPress('9')">9</div>
+      <div class="pin-key zero" onclick="pinPress('0')">0</div>
+      <div class="pin-key del" onclick="pinDel()">⌫ DEL</div>
+    </div>
+    <div class="pin-err" id="pinErr"></div>
+  </div>
+</div>
+
+<!-- MAIN APP -->
+<div id="app">
+  <div class="overlay-sidebar" id="sidebarOverlay" onclick="closeSidebar()"></div>
+  <!-- SIDEBAR -->
+  <div class="sidebar" id="sidebar">
+    <div class="sidebar-logo">
+      <h2>☕ Local Cafe</h2>
+      <p>Admin Panel</p>
+    </div>
+    <nav class="sidebar-nav">
+      <div class="nav-item active" onclick="showPage('dashboard')">
+        <span class="icon">📊</span> Dashboard
+      </div>
+      <div class="nav-item" onclick="showPage('tables')">
+        <span class="icon">🪑</span> Tables
+      </div>
+      <div class="nav-item" onclick="showPage('menu')">
+        <span class="icon">📋</span> Menu
+      </div>
+      <div class="nav-item" onclick="showPage('orders')">
+        <span class="icon">🧾</span> Orders
+      </div>
+      <div class="nav-item" onclick="showPage('reports')">
+        <span class="icon">📈</span> Reports
+      </div>
+      <div class="nav-item" onclick="showPage('settings')">
+        <span class="icon">⚙️</span> Settings
+      </div>
+    </nav>
+    <div class="sidebar-footer">
+      <div class="sidebar-user">
+        <div class="avatar">A</div>
+        <div class="user-info">
+          <p>Admin</p>
+          <span>Administrator</span>
+        </div>
+      </div>
+      <button class="btn-logout" onclick="doLogout()">🚪 Logout</button>
+    </div>
+  </div>
+
+  <!-- MAIN CONTENT -->
+  <div class="main-content">
+    <div class="topbar">
+      <div style="display:flex;align-items:center;gap:12px;">
+        <button class="hamburger" onclick="toggleSidebar()">☰</button>
+        <h2 id="pageTitle">Dashboard</h2>
+      </div>
+      <div class="topbar-right">
+        <div id="syncStatus" class="offline">
+          <span class="sync-dot"></span>
+          <span id="syncLabel">Offline Mode</span>
+        </div>
+        <div class="topbar-badge" id="currentTime">--:--</div>
+        <div class="topbar-badge" id="dateDisplay">---</div>
+      </div>
+    </div>
+
+    <!-- DASHBOARD PAGE -->
+    <div id="pageDashboard" class="page active">
+
+      <!-- Firebase Setup Banner (shown when not configured) -->
+      <div id="setupBanner">
+        <h4>🔥 Connect Firebase for Real-Time Sync</h4>
+        <p>
+          Your app is running in <strong>offline mode</strong> — data resets when the page refreshes.<br>
+          To enable real-time sync across devices:<br><br>
+          1. Open <code>local-cafe-realtime.html</code> in a text editor<br>
+          2. Go to <a href="https://firebase.google.com" target="_blank" style="color:var(--accent)">firebase.google.com</a> → create project → Firestore → Test mode<br>
+          3. Project Settings → Web App → copy your <code>firebaseConfig</code><br>
+          4. Paste values into the <code>firebaseConfig</code> object near the top of the file<br>
+          5. Save & refresh — you'll see "🟢 Live Sync" in the top bar
+        </p>
+      </div>
+      <div class="stats-grid">
+        <div class="stat-card green">
+          <div class="stat-label">Today's Sales</div>
+          <div class="stat-value" id="statSales">Rs. 0</div>
+          <div class="stat-sub" id="statSalesSub">0 orders completed</div>
+          <div class="stat-icon">💰</div>
+        </div>
+        <div class="stat-card red">
+          <div class="stat-label">Active Tables</div>
+          <div class="stat-value" id="statActive">0</div>
+          <div class="stat-sub">Currently occupied</div>
+          <div class="stat-icon">🪑</div>
+        </div>
+        <div class="stat-card orange">
+          <div class="stat-label">Pending Bills</div>
+          <div class="stat-value" id="statPending">0</div>
+          <div class="stat-sub">Awaiting payment</div>
+          <div class="stat-icon">🧾</div>
+        </div>
+        <div class="stat-card blue">
+          <div class="stat-label">Total Orders</div>
+          <div class="stat-value" id="statOrders">0</div>
+          <div class="stat-sub">All time</div>
+          <div class="stat-icon">📦</div>
+        </div>
+      </div>
+      <div class="dashboard-grid">
+        <div class="card">
+          <div class="card-header">
+            <h3>Sales This Week</h3>
+            <span class="badge badge-green">Live</span>
+          </div>
+          <div class="chart-bars" id="weekChart"></div>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <h3>Table Status</h3>
+          </div>
+          <div id="dashTableStatus" style="display:flex;flex-direction:column;gap:8px;"></div>
+        </div>
+      </div>
+      <div style="margin-top:20px;">
+        <div class="card">
+          <div class="card-header"><h3>Recent Orders</h3><span class="badge badge-orange">Today</span></div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Invoice</th><th>Table</th><th>Items</th><th>Amount</th><th>Payment</th><th>Time</th></tr></thead>
+              <tbody id="recentOrdersTable"><tr><td colspan="6" class="empty">No orders yet today</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TABLES PAGE -->
+    <div id="pageTables" class="page">
+      <div class="section-header">
+        <h2>Table Management</h2>
+        <div style="display:flex;gap:8px;">
+          <button class="btn-sm btn-outline" onclick="showMergeModal()" style="padding:8px 14px;border-radius:8px;border:1px solid var(--border);background:transparent;color:var(--text2);cursor:pointer;font-family:DM Sans,sans-serif;font-size:13px;">Merge Tables</button>
+        </div>
+      </div>
+      <div class="legend">
+        <div class="legend-item"><div class="legend-dot" style="background:var(--green)"></div> Available</div>
+        <div class="legend-item"><div class="legend-dot" style="background:var(--red)"></div> Occupied</div>
+        <div class="legend-item"><div class="legend-dot" style="background:var(--orange)"></div> Billing Pending</div>
+        <div class="legend-item"><div class="legend-dot" style="background:var(--blue)"></div> Reserved</div>
+      </div>
+      <div class="tables-controls">
+        <button class="filter-btn active" onclick="filterTables('all',this)">All (30)</button>
+        <button class="filter-btn" onclick="filterTables('available',this)">Available</button>
+        <button class="filter-btn" onclick="filterTables('occupied',this)">Occupied</button>
+        <button class="filter-btn" onclick="filterTables('billing',this)">Billing Pending</button>
+        <button class="filter-btn" onclick="filterTables('reserved',this)">Reserved</button>
+      </div>
+      <div class="tables-grid" id="tablesGrid"></div>
+    </div>
+
+    <!-- MENU PAGE -->
+    <div id="pageMenu" class="page">
+      <div class="section-header">
+        <h2>Menu Management</h2>
+        <button class="btn-primary" style="width:auto;padding:10px 20px;" onclick="showAddItem()">+ Add Item</button>
+      </div>
+      <div class="tables-controls" id="menuCatFilter"></div>
+      <div class="menu-mgmt-grid" id="menuMgmtGrid"></div>
+    </div>
+
+    <!-- ORDERS PAGE -->
+    <div id="pageOrders" class="page">
+      <div class="section-header"><h2>Order History</h2></div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Invoice #</th><th>Table</th><th>Items</th><th>Subtotal</th><th>Tax</th><th>Total</th><th>Payment</th><th>Status</th><th>Time</th></tr></thead>
+          <tbody id="orderHistoryTable"><tr><td colspan="9" style="text-align:center;padding:30px;color:var(--text3)">No orders recorded yet</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- REPORTS PAGE -->
+    <div id="pageReports" class="page">
+      <div class="section-header">
+        <h2>Reports & Analytics</h2>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn-sm btn-outline" onclick="exportReport('csv')" style="padding:8px 14px;border-radius:8px;border:1px solid var(--border);background:transparent;color:var(--text2);cursor:pointer;font-family:DM Sans,sans-serif;">⬇️ Download CSV</button>
+        </div>
+      </div>
+      <div class="reports-grid">
+        <div class="report-stat"><div class="label">Total Revenue</div><div class="value" id="repRevenue">Rs. 0</div></div>
+        <div class="report-stat"><div class="label">Total Orders</div><div class="value" id="repOrders">0</div></div>
+        <div class="report-stat"><div class="label">Tax Collected</div><div class="value" id="repTax">Rs. 0</div></div>
+      </div>
+
+      <!-- EXCEL-STYLE DAILY RECORDS -->
+      <div class="card" style="margin-bottom:16px;">
+        <div class="card-header">
+          <h3>📊 Daily Records — Excel Ready</h3>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <span style="font-size:12px;color:var(--text3);">Click table → Ctrl+A → Ctrl+C → Paste in Excel</span>
+            <button onclick="selectExcelTable()" style="padding:6px 14px;border-radius:6px;background:var(--green);border:none;color:#fff;font-family:DM Sans,sans-serif;font-size:12px;font-weight:600;cursor:pointer;">✅ Select All</button>
+            <button onclick="copyExcelTable()" style="padding:6px 14px;border-radius:6px;background:var(--accent);border:none;color:#0f0d0a;font-family:DM Sans,sans-serif;font-size:12px;font-weight:600;cursor:pointer;">📋 Copy</button>
+          </div>
+        </div>
+        <div style="overflow-x:auto;border:2px solid #3a3028;border-radius:8px;">
+          <table id="excelTable" onclick="selectExcelTable()" style="width:100%;border-collapse:collapse;font-size:13px;cursor:pointer;user-select:text;" title="Click to select all, then Ctrl+C to copy">
+            <thead>
+              <tr style="background:#1e3a2f;color:#a8d8b9;">
+                <th style="padding:10px 12px;border:1px solid #2d4a3a;text-align:center;font-size:11px;letter-spacing:.5px;min-width:40px;">S.N.</th>
+                <th style="padding:10px 12px;border:1px solid #2d4a3a;text-align:left;font-size:11px;letter-spacing:.5px;min-width:110px;">DATE</th>
+                <th style="padding:10px 12px;border:1px solid #2d4a3a;text-align:left;font-size:11px;letter-spacing:.5px;min-width:90px;">TIME</th>
+                <th style="padding:10px 12px;border:1px solid #2d4a3a;text-align:left;font-size:11px;letter-spacing:.5px;min-width:120px;">INVOICE #</th>
+                <th style="padding:10px 12px;border:1px solid #2d4a3a;text-align:center;font-size:11px;letter-spacing:.5px;min-width:70px;">TABLE</th>
+                <th style="padding:10px 12px;border:1px solid #2d4a3a;text-align:left;font-size:11px;letter-spacing:.5px;min-width:200px;">ITEMS ORDERED</th>
+                <th style="padding:10px 12px;border:1px solid #2d4a3a;text-align:right;font-size:11px;letter-spacing:.5px;min-width:100px;">SUBTOTAL (Rs.)</th>
+                <th style="padding:10px 12px;border:1px solid #2d4a3a;text-align:right;font-size:11px;letter-spacing:.5px;min-width:90px;">TAX (Rs.)</th>
+                <th style="padding:10px 12px;border:1px solid #2d4a3a;text-align:right;font-size:11px;letter-spacing:.5px;min-width:110px;background:#2a4a1e;color:#b8e0a0;">TOTAL (Rs.)</th>
+                <th style="padding:10px 12px;border:1px solid #2d4a3a;text-align:center;font-size:11px;letter-spacing:.5px;min-width:120px;">PAYMENT METHOD</th>
+                <th style="padding:10px 12px;border:1px solid #2d4a3a;text-align:center;font-size:11px;letter-spacing:.5px;min-width:90px;">STATUS</th>
+              </tr>
+            </thead>
+            <tbody id="excelTableBody">
+              <tr><td colspan="11" style="text-align:center;padding:30px;color:var(--text3);border:1px solid #2d4a3a;">No records yet. Complete an order to see it here.</td></tr>
+            </tbody>
+            <tfoot id="excelTableFoot" style="display:none;">
+              <tr style="background:#1a2e22;font-weight:700;">
+                <td colspan="6" style="padding:10px 12px;border:1px solid #2d4a3a;text-align:right;color:#a8d8b9;font-size:12px;">DAILY TOTALS →</td>
+                <td style="padding:10px 12px;border:1px solid #2d4a3a;text-align:right;color:#a8d8b9;" id="footSub">0</td>
+                <td style="padding:10px 12px;border:1px solid #2d4a3a;text-align:right;color:#a8d8b9;" id="footTax">0</td>
+                <td style="padding:10px 12px;border:1px solid #2d4a3a;text-align:right;color:#4caf7d;font-size:14px;" id="footTotal">0</td>
+                <td colspan="2" style="padding:10px 12px;border:1px solid #2d4a3a;text-align:center;color:var(--text3);font-size:12px;" id="footOrders">0 orders</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+        <div style="margin-top:10px;font-size:12px;color:var(--text3);display:flex;gap:16px;flex-wrap:wrap;">
+          <span>💡 <b>How to paste in Excel:</b> Click "Select All" → Click "Copy" → Open Excel → Click a cell → Press Ctrl+V</span>
+        </div>
+      </div>
+
+      <!-- TOP ITEMS -->
+      <div class="card" style="margin-bottom:16px;">
+        <div class="card-header"><h3>🏆 Top Selling Items</h3></div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Item</th><th>Category</th><th>Qty Sold</th><th>Revenue (Rs.)</th></tr></thead>
+            <tbody id="topItemsTable"><tr><td colspan="4" style="text-align:center;padding:20px;color:var(--text3)">No data yet</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- SETTINGS PAGE -->
+    <div id="pageSettings" class="page">
+      <div class="section-header"><h2>Settings</h2></div>
+      <div class="settings-grid">
+        <div class="settings-section">
+          <h3>☕ Café Information</h3>
+          <div class="field"><label>Café Name</label><input type="text" id="setCafeName" value="Local Cafe"></div>
+          <div class="field"><label>Address</label><textarea id="setAddress">Kathmandu, Nepal</textarea></div>
+          <div class="field"><label>Contact Number</label><input type="text" id="setContact" value="+977-XXXXXXXXXX"></div>
+          <div class="field"><label>PAN Number</label><input type="text" id="setPAN" value="XXXXXXXXX"></div>
+          <div class="field"><label>Email</label><input type="email" id="setEmail" value="info@localcafe.com"></div>
+          <div class="field"><label>Website</label><input type="text" id="setWebsite" value="www.localcafe.com"></div>
+        </div>
+        <div class="settings-section">
+          <h3>💰 Tax & Currency</h3>
+          <div class="field"><label>Tax Percentage (%)</label><input type="number" id="setTax" value="13" min="0" max="100"></div>
+          <div class="field"><label>Currency</label>
+            <select id="setCurrency">
+              <option value="Rs.">Rs. (Nepali Rupee)</option>
+              <option value="$">$ (USD)</option>
+              <option value="₹">₹ (INR)</option>
+            </select>
+          </div>
+          <div class="field"><label>Printer Size</label>
+            <select id="setPrinter">
+              <option value="58">58mm Thermal</option>
+              <option value="80">80mm Thermal</option>
+            </select>
+          </div>
+          <div class="field"><label>Thank You Message</label><input type="text" id="setThankYou" value="Thank you for visiting Local Cafe!"></div>
+          <button class="btn-primary" style="width:auto;padding:10px 24px;" onclick="saveSettings()">Save Settings</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ORDER MODAL -->
+<div class="modal-overlay" id="orderModal">
+  <div class="modal">
+    <div class="modal-header">
+      <div>
+        <h3 id="orderModalTitle">Table T1</h3>
+        <div id="orderModalStatus" style="font-size:12px;color:var(--text3);margin-top:2px;"></div>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <select class="status-select" id="tableStatusSelect" onchange="changeTableStatus()">
+          <option value="available">Available</option>
+          <option value="occupied">Occupied</option>
+          <option value="billing">Billing Pending</option>
+          <option value="reserved">Reserved</option>
+        </select>
+        <button class="modal-close" onclick="closeOrderModal()">✕</button>
+      </div>
+    </div>
+    <div class="modal-body">
+      <div class="menu-panel">
+        <div class="menu-cats" id="modalMenuCats"></div>
+        <div class="menu-items-grid" id="modalMenuItems"></div>
+      </div>
+      <div class="order-panel">
+        <div class="order-items">
+          <div style="font-size:13px;font-weight:600;margin-bottom:12px;color:var(--text2);">ORDER ITEMS</div>
+          <div class="order-list" id="orderList"></div>
+          <div class="empty" id="orderEmpty" style="padding:20px;">
+            <div class="icon">🛒</div>
+            <p>No items added</p>
+          </div>
+        </div>
+        <div class="order-footer">
+          <div class="order-summary">
+            <div class="row"><span>Subtotal</span><span id="sumSubtotal">Rs. 0</span></div>
+            <div class="row"><span>Tax (<span id="sumTaxPct">13</span>%)</span><span id="sumTax">Rs. 0</span></div>
+            <div class="row total"><span>TOTAL</span><span id="sumTotal">Rs. 0</span></div>
+          </div>
+          <div class="modal-actions">
+            <button class="btn-sm btn-outline" onclick="clearOrder()">Clear</button>
+            <button class="btn-sm btn-success" onclick="saveOrder()">Save Order</button>
+            <button class="btn-sm btn-accent" onclick="generateBill()">Bill 🧾</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- BILL MODAL -->
+<div class="modal-overlay" id="billModal">
+  <div class="modal" style="max-width:400px;">
+    <div class="modal-header">
+      <h3>Generate Bill</h3>
+      <button class="modal-close" onclick="closeBillModal()">✕</button>
+    </div>
+    <div class="modal-body" style="padding:20px;flex-direction:column;gap:16px;overflow-y:auto;">
+      <div>
+        <div style="font-size:13px;color:var(--text2);margin-bottom:8px;font-weight:600;">SELECT PAYMENT METHOD</div>
+        <div class="payment-methods" id="paymentMethods">
+          <button class="pay-btn" onclick="selectPayment(this,'Cash')">💵 Cash</button>
+          <button class="pay-btn" onclick="selectPayment(this,'Card')">💳 Card</button>
+          <button class="pay-btn" onclick="selectPayment(this,'QR Pay')">📱 QR Pay</button>
+          <button class="pay-btn" onclick="selectPayment(this,'eSewa')">🟢 eSewa</button>
+          <button class="pay-btn" onclick="selectPayment(this,'Khalti')">🟣 Khalti</button>
+          <button class="pay-btn" onclick="selectPayment(this,'Bank Transfer')">🏦 Bank Transfer</button>
+        </div>
+      </div>
+      <div id="billPreview"></div>
+      <div style="display:flex;gap:8px;">
+        <button class="btn-sm btn-outline" onclick="closeBillModal()">Cancel</button>
+        <button class="btn-sm btn-accent" onclick="printBill()">🖨️ Print</button>
+        <button class="btn-sm btn-success" onclick="completePayment()">✅ Confirm Payment</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ADD/EDIT ITEM MODAL -->
+<div class="modal-overlay" id="addItemModal">
+  <div class="modal add-item-modal">
+    <div class="modal-header">
+      <h3 id="addItemTitle">Add Menu Item</h3>
+      <button class="modal-close" onclick="closeAddItem()">✕</button>
+    </div>
+    <div class="modal-body" style="padding:24px;flex-direction:column;gap:12px;overflow-y:auto;">
+      <input type="hidden" id="editItemId">
+      <div class="field"><label>Item Name</label><input type="text" id="itemName" placeholder="e.g. Cappuccino"></div>
+      <div class="field"><label>Category</label>
+        <select id="itemCategory">
+          <option>Coffee</option><option>Tea</option><option>Snacks</option><option>Bakery</option><option>Beverages</option><option>Other</option>
+        </select>
+      </div>
+      <div class="field"><label>Price (Rs.)</label><input type="number" id="itemPrice" placeholder="280" min="0"></div>
+      <div style="display:flex;gap:8px;margin-top:8px;">
+        <button class="btn-sm btn-outline" onclick="closeAddItem()">Cancel</button>
+        <button class="btn-sm btn-accent" onclick="saveMenuItem()">Save Item</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+<div id="printArea" style="display:none;position:fixed;top:0;left:0;width:100%;background:white;z-index:99999;padding:20px;"></div>
+
+<script>
+// ============ STATE ============
+let state = {
+  loggedIn: false,
+  tables: [],
+  menu: [],
+  orders: [],
+  currentTable: null,
+  currentOrder: [],
+  selectedPayment: 'Cash',
+  invoiceCounter: 1000,
+  settings: {
+    cafeName:'Local Cafe', address:'Kathmandu, Nepal',
+    contact:'+977-XXXXXXXXXX', pan:'XXXXXXXXX',
+    email:'info@localcafe.com', website:'www.localcafe.com',
+    tax:13, currency:'Rs.', printer:58,
+    thankYou:'Thank you for visiting Local Cafe!'
+  }
+};
+
+// ============ FIREBASE SYNC HELPERS ============
+// These functions sync data to/from Firestore when Firebase is configured.
+// When offline, they fall back to local state only.
+
+let _unsubOrders = null;
+let _unsubTables = null;
+let _unsubMenu   = null;
+
+function setSyncStatus(mode) {
+  // mode: 'online' | 'offline' | 'syncing'
+  const el = document.getElementById('syncStatus');
+  const dot = el.querySelector('.sync-dot');
+  const lbl = document.getElementById('syncLabel');
+  el.className = mode;
+  if (mode === 'online')  { dot.classList.remove('pulse'); lbl.textContent = '🟢 Live Sync'; }
+  if (mode === 'offline') { dot.classList.remove('pulse'); lbl.textContent = '⚫ Offline Mode'; }
+  if (mode === 'syncing') { dot.classList.add('pulse');    lbl.textContent = '🔵 Syncing…'; }
+}
+
+// ── TABLES ──────────────────────────────────────────────────
+async function fbSaveTable(table) {
+  if (!window._firebaseReady) return;
+  try {
+    const ref = window._doc(window._db, 'tables', String(table.id));
+    await window._setDoc(ref, {
+      id: table.id, num: table.num, status: table.status,
+      order: table.order || [],
+      openTime: table.openTime ? table.openTime.toISOString() : null,
+      amount: table.amount || 0
+    });
+  } catch(e) { console.error('fbSaveTable error:', e); }
+}
+
+function fbListenTables() {
+  if (!window._firebaseReady) return;
+  if (_unsubTables) _unsubTables();
+  _unsubTables = window._onSnapshot(
+    window._col(window._db, 'tables'),
+    snap => {
+      if (snap.empty) {
+        // First run — push default tables to Firebase
+        state.tables.forEach(t => fbSaveTable(t));
+        return;
+      }
+      const incoming = {};
+      snap.forEach(d => { incoming[d.id] = d.data(); });
+      state.tables = state.tables.map(t => {
+        const fb = incoming[String(t.id)];
+        if (!fb) return t;
+        return {
+          ...t,
+          status:   fb.status,
+          order:    fb.order || [],
+          amount:   fb.amount || 0,
+          openTime: fb.openTime ? new Date(fb.openTime) : null
+        };
+      });
+      renderTables();
+      updateDashboard();
+    },
+    err => console.error('Table listener error:', err)
+  );
+}
+
+// ── ORDERS ──────────────────────────────────────────────────
+async function fbSaveOrder(orderData) {
+  if (!window._firebaseReady) {
+    state.orders.push(orderData);
+    return;
+  }
+  setSyncStatus('syncing');
+  try {
+    const payload = {
+      ...orderData,
+      time: orderData.time instanceof Date ? orderData.time.toISOString() : orderData.time,
+      items: orderData.items.map(i => ({...i}))
+    };
+    await window._addDoc(window._col(window._db, 'orders'), payload);
+    // onSnapshot listener will push it into state.orders automatically
+  } catch(e) {
+    console.error('fbSaveOrder error:', e);
+    state.orders.push(orderData); // fallback
+    showToast('Saved locally (sync failed)', 'error');
+  }
+}
+
+function fbListenOrders() {
+  if (!window._firebaseReady) return;
+  if (_unsubOrders) _unsubOrders();
+  _unsubOrders = window._onSnapshot(
+    window._col(window._db, 'orders'),
+    snap => {
+      state.orders = [];
+      snap.forEach(d => {
+        const data = d.data();
+        state.orders.push({
+          ...data,
+          id: d.id,
+          time: data.time ? new Date(data.time) : new Date()
+        });
+      });
+      // Sort by time ascending
+      state.orders.sort((a,b) => new Date(a.time) - new Date(b.time));
+      updateDashboard();
+      renderOrderHistory();
+      updateReports();
+      setSyncStatus('online');
+    },
+    err => { console.error('Orders listener error:', err); setSyncStatus('offline'); }
+  );
+}
+
+// ── MENU ────────────────────────────────────────────────────
+async function fbSaveMenuItems(menuArr) {
+  if (!window._firebaseReady) return;
+  try {
+    // Save all items as a single document for simplicity
+    await window._setDoc(
+      window._doc(window._db, 'config', 'menu'),
+      { items: menuArr, updatedAt: new Date().toISOString() }
+    );
+  } catch(e) { console.error('fbSaveMenuItems error:', e); }
+}
+
+function fbListenMenu() {
+  if (!window._firebaseReady) return;
+  if (_unsubMenu) _unsubMenu();
+  _unsubMenu = window._onSnapshot(
+    window._doc(window._db, 'config', 'menu'),
+    snap => {
+      if (!snap.exists()) {
+        // First run — push default menu to Firebase
+        fbSaveMenuItems(state.menu);
+        return;
+      }
+      const data = snap.data();
+      if (data && data.items && data.items.length > 0) {
+        state.menu = data.items;
+        renderMenuMgmt();
+      }
+    },
+    err => console.error('Menu listener error:', err)
+  );
+}
+
+// ── SETTINGS ────────────────────────────────────────────────
+async function fbSaveSettings(settings) {
+  if (!window._firebaseReady) return;
+  try {
+    await window._setDoc(
+      window._doc(window._db, 'config', 'settings'),
+      { ...settings, updatedAt: new Date().toISOString() }
+    );
+  } catch(e) { console.error('fbSaveSettings error:', e); }
+}
+
+function fbListenSettings() {
+  if (!window._firebaseReady) return;
+  window._onSnapshot(
+    window._doc(window._db, 'config', 'settings'),
+    snap => {
+      if (!snap.exists()) { fbSaveSettings(state.settings); return; }
+      const data = snap.data();
+      delete data.updatedAt;
+      state.settings = { ...state.settings, ...data };
+      // Update settings UI fields if on settings page
+      const fields = ['cafeName','address','contact','pan','email','website','tax','currency','printer','thankYou'];
+      fields.forEach(k => {
+        const el = document.getElementById('set'+k.charAt(0).toUpperCase()+k.slice(1));
+        if (el && document.activeElement !== el) el.value = state.settings[k];
+      });
+    }
+  );
+}
+
+// ── INVOICE COUNTER ─────────────────────────────────────────
+async function fbGetNextInvoice() {
+  if (!window._firebaseReady) return ++state.invoiceCounter;
+  try {
+    const ref = window._doc(window._db, 'config', 'counter');
+    const snap = await window._getDocs(window._col(window._db, 'orders'));
+    const count = snap.size + 1001;
+    return count;
+  } catch(e) { return ++state.invoiceCounter; }
+}
+
+// Start all real-time listeners
+function startFirebaseListeners() {
+  if (!window._firebaseReady) {
+    setSyncStatus('offline');
+    document.getElementById('setupBanner').classList.add('show');
+    return;
+  }
+  setSyncStatus('syncing');
+  fbListenOrders();
+  fbListenTables();
+  fbListenMenu();
+  fbListenSettings();
+}
+
+// INIT MENU
+const defaultMenu = [
+  {id:1,name:'Espresso',cat:'Coffee',price:180},
+  {id:2,name:'Americano',cat:'Coffee',price:220},
+  {id:3,name:'Cappuccino',cat:'Coffee',price:280},
+  {id:4,name:'Latte',cat:'Coffee',price:300},
+  {id:5,name:'Milk Tea',cat:'Tea',price:120},
+  {id:6,name:'Lemon Tea',cat:'Tea',price:140},
+  {id:7,name:'French Fries',cat:'Snacks',price:250},
+  {id:8,name:'Veg Sandwich',cat:'Snacks',price:220},
+  {id:9,name:'Chicken Sandwich',cat:'Snacks',price:320},
+  {id:10,name:'Burger',cat:'Snacks',price:350},
+  {id:11,name:'Chocolate Cake',cat:'Bakery',price:180},
+  {id:12,name:'Cheesecake',cat:'Bakery',price:250},
+  {id:13,name:'Fresh Lime Soda',cat:'Beverages',price:180},
+  {id:14,name:'Cold Coffee',cat:'Beverages',price:280},
+  {id:15,name:'Fresh Juice',cat:'Beverages',price:300},
+];
+
+// INIT TABLES
+function initTables() {
+  const statuses = ['available','available','available','available','available','available','available','available','available','available','available','available','available','available','available','available','available','available','occupied','occupied','occupied','billing','reserved','available','available','available','available','available','available','available'];
+  state.tables = Array.from({length:30},(_,i)=>({
+    id:i+1, num:`T${i+1}`, status:statuses[i],
+    order:[], openTime:null, amount:0
+  }));
+  // Pre-populate some tables
+  state.tables[18].order=[{itemId:1,name:'Espresso',price:180,qty:2},{itemId:7,name:'French Fries',price:250,qty:1}];
+  state.tables[18].openTime=new Date(Date.now()-25*60000);
+  state.tables[18].amount=610;
+  state.tables[19].order=[{itemId:3,name:'Cappuccino',price:280,qty:3}];
+  state.tables[19].openTime=new Date(Date.now()-40*60000);
+  state.tables[19].amount=840;
+  state.tables[20].order=[{itemId:10,name:'Burger',price:350,qty:2},{itemId:12,name:'Cheesecake',price:250,qty:2}];
+  state.tables[20].openTime=new Date(Date.now()-15*60000);
+  state.tables[20].amount=1200;
+  state.tables[21].order=[{itemId:4,name:'Latte',price:300,qty:1}];
+  state.tables[21].openTime=new Date(Date.now()-60*60000);
+  state.tables[21].amount=300;
+  state.tables[22].order=[];
+  state.tables[22].openTime=null;
+}
+
+// ============ AUTH — PIN ============
+const CORRECT_PIN = '1456';
+let pinEntered = '';
+
+function pinPress(d) {
+  if (pinEntered.length >= 4) return;
+  pinEntered += d;
+  updatePinDots();
+  if (pinEntered.length === 4) {
+    if (pinEntered === CORRECT_PIN) {
+      document.querySelectorAll('.pin-dot').forEach(d => d.classList.add('filled'));
+      setTimeout(() => {
+        state.loggedIn = true;
+        document.getElementById('loginPage').style.display = 'none';
+        document.getElementById('app').style.display = 'block';
+        initApp();
+      }, 350);
+    } else {
+      document.querySelectorAll('.pin-dot').forEach(d => { d.classList.add('err'); d.classList.remove('filled'); });
+      document.getElementById('pinErr').textContent = '✕ Incorrect PIN';
+      setTimeout(() => {
+        pinEntered = '';
+        document.querySelectorAll('.pin-dot').forEach(d => { d.classList.remove('err','filled'); });
+        document.getElementById('pinErr').textContent = '';
+      }, 1000);
+    }
+  }
+}
+
+function pinDel() {
+  pinEntered = pinEntered.slice(0, -1);
+  updatePinDots();
+}
+
+function updatePinDots() {
+  for (let i = 0; i < 4; i++) {
+    const dot = document.getElementById('pd' + i);
+    dot.classList.toggle('filled', i < pinEntered.length);
+    dot.classList.remove('err');
+  }
+  if (pinEntered.length < 4) document.getElementById('pinErr').textContent = '';
+}
+
+function doLogout() {
+  pinEntered = '';
+  updatePinDots();
+  state.loggedIn = false;
+  document.getElementById('loginPage').style.display = 'flex';
+  document.getElementById('app').style.display = 'none';
+}
+
+// Keyboard support for PIN
+document.addEventListener('keydown', e => {
+  if (document.getElementById('loginPage').style.display === 'none') return;
+  if (e.key >= '0' && e.key <= '9') pinPress(e.key);
+  if (e.key === 'Backspace') pinDel();
+});
+
+// ============ APP INIT ============
+function initApp() {
+  state.menu = [...defaultMenu];
+  initTables();
+  renderTables();
+  renderMenuMgmt();
+  updateDashboard();
+  updateClock();
+  setInterval(updateClock,1000);
+  buildWeekChart();
+
+  // Wait for Firebase module to be ready (it loads async)
+  const tryFirebase = () => {
+    if (typeof window._firebaseReady !== 'undefined') {
+      startFirebaseListeners();
+    } else {
+      setTimeout(tryFirebase, 150);
+    }
+  };
+  tryFirebase();
+}
+
+
+window.onload = function() {
+  if (state.loggedIn) initApp();
+};
+
+function updateClock() {
+  const now=new Date();
+  document.getElementById('currentTime').textContent=now.toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit'});
+  document.getElementById('dateDisplay').textContent=now.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'});
+}
+
+// ============ NAVIGATION ============
+function showPage(page) {
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  document.getElementById('page'+cap(page)).classList.add('active');
+  const items=document.querySelectorAll('.nav-item');
+  const pages=['dashboard','tables','menu','orders','reports','settings'];
+  items[pages.indexOf(page)]?.classList.add('active');
+  const titles={dashboard:'Dashboard',tables:'Table Management',menu:'Menu Management',orders:'Order History',reports:'Reports & Analytics',settings:'Settings'};
+  document.getElementById('pageTitle').textContent=titles[page]||page;
+  if(page==='reports') updateReports();
+  if(page==='orders') renderOrderHistory();
+  closeSidebar();
+}
+function cap(s){return s.charAt(0).toUpperCase()+s.slice(1);}
+
+function toggleSidebar(){document.getElementById('sidebar').classList.toggle('open');document.getElementById('sidebarOverlay').classList.toggle('open');}
+function closeSidebar(){document.getElementById('sidebar').classList.remove('open');document.getElementById('sidebarOverlay').classList.remove('open');}
+
+// ============ TABLES ============
+function renderTables(filter='all') {
+  const grid = document.getElementById('tablesGrid');
+  const tables = filter==='all' ? state.tables : state.tables.filter(t=>t.status===filter);
+  grid.innerHTML = tables.map(t => {
+    const timeStr = t.openTime ? timeDiff(t.openTime) : '';
+    const amountStr = t.amount>0 ? `<div class="table-amount">${state.settings.currency} ${t.amount}</div>` : '';
+    return `<div class="table-card ${t.status}" onclick="openTable(${t.id})">
+      <div class="table-status-dot"></div>
+      <div class="table-number">${t.num}</div>
+      <div class="table-info">${statusLabel(t.status)}</div>
+      ${timeStr?`<div class="table-info">${timeStr}</div>`:''}
+      ${amountStr}
+    </div>`;
+  }).join('');
+}
+
+function timeDiff(d) {
+  const m=Math.floor((Date.now()-new Date(d))/60000);
+  if(m<60) return `${m}m ago`;
+  return `${Math.floor(m/60)}h ${m%60}m`;
+}
+function statusLabel(s){return {available:'Available',occupied:'Occupied',billing:'Billing Pending',reserved:'Reserved'}[s]||s;}
+
+function filterTables(f,btn) {
+  document.querySelectorAll('.filter-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  renderTables(f);
+}
+
+function openTable(id) {
+  const table = state.tables.find(t=>t.id===id);
+  state.currentTable = table;
+  state.currentOrder = table.order ? [...table.order.map(i=>({...i}))] : [];
+  document.getElementById('orderModalTitle').textContent = `Table ${table.num}`;
+  document.getElementById('orderModalStatus').textContent = statusLabel(table.status) + (table.openTime?' · '+timeDiff(table.openTime):'');
+  document.getElementById('tableStatusSelect').value = table.status;
+  renderModalMenu('all');
+  renderOrderList();
+  document.getElementById('orderModal').classList.add('open');
+  document.getElementById('sumTaxPct').textContent = state.settings.tax;
+}
+
+function closeOrderModal() { document.getElementById('orderModal').classList.remove('open'); }
+
+function changeTableStatus() {
+  const sel = document.getElementById('tableStatusSelect').value;
+  state.currentTable.status = sel;
+  if(sel==='occupied' && !state.currentTable.openTime) state.currentTable.openTime=new Date();
+  if(sel==='available') { state.currentTable.openTime=null; state.currentTable.amount=0; }
+  // Sync to Firebase
+  fbSaveTable(state.currentTable);
+  renderTables();
+  updateDashboard();
+}
+
+// ============ MODAL MENU ============
+let modalMenuFilter='all';
+function renderModalMenu(cat) {
+  modalMenuFilter=cat;
+  const cats=['all',...new Set(state.menu.map(i=>i.cat))];
+  document.getElementById('modalMenuCats').innerHTML=cats.map(c=>
+    `<button class="cat-btn ${c===cat?'active':''}" onclick="renderModalMenu('${c}')">${c==='all'?'All':c}</button>`
+  ).join('');
+  const items = cat==='all' ? state.menu : state.menu.filter(i=>i.cat===cat);
+  document.getElementById('modalMenuItems').innerHTML = items.map(i=>
+    `<div class="menu-item-btn" onclick="addToOrder(${i.id})">
+      <div class="name">${i.name}</div>
+      <div class="price">${state.settings.currency} ${i.price}</div>
+      <div class="cat">${i.cat}</div>
+    </div>`
+  ).join('');
+}
+
+function addToOrder(itemId) {
+  const item = state.menu.find(i=>i.id===itemId);
+  const existing = state.currentOrder.find(o=>o.itemId===itemId);
+  if(existing) { existing.qty++; }
+  else { state.currentOrder.push({itemId,name:item.name,price:item.price,qty:1}); }
+  renderOrderList();
+}
+
+function renderOrderList() {
+  const list=document.getElementById('orderList');
+  const empty=document.getElementById('orderEmpty');
+  if(state.currentOrder.length===0){list.innerHTML='';empty.style.display='block';updateOrderSummary();return;}
+  empty.style.display='none';
+  list.innerHTML=state.currentOrder.map((o,i)=>`
+    <div class="order-row">
+      <div class="name">${o.name}</div>
+      <div class="qty-controls">
+        <button class="qty-btn" onclick="changeQty(${i},-1)">−</button>
+        <span class="qty">${o.qty}</span>
+        <button class="qty-btn" onclick="changeQty(${i},1)">+</button>
+      </div>
+      <div class="row-total">${state.settings.currency} ${o.price*o.qty}</div>
+      <button class="remove-btn" onclick="removeFromOrder(${i})">✕</button>
+    </div>`).join('');
+  updateOrderSummary();
+}
+
+function changeQty(idx,d){
+  state.currentOrder[idx].qty+=d;
+  if(state.currentOrder[idx].qty<=0) state.currentOrder.splice(idx,1);
+  renderOrderList();
+}
+function removeFromOrder(idx){state.currentOrder.splice(idx,1);renderOrderList();}
+function clearOrder(){state.currentOrder=[];renderOrderList();}
+
+function updateOrderSummary(){
+  const sub=state.currentOrder.reduce((a,o)=>a+o.price*o.qty,0);
+  const tax=Math.round(sub*state.settings.tax/100);
+  const total=sub+tax;
+  document.getElementById('sumSubtotal').textContent=`${state.settings.currency} ${sub}`;
+  document.getElementById('sumTax').textContent=`${state.settings.currency} ${tax}`;
+  document.getElementById('sumTotal').textContent=`${state.settings.currency} ${total}`;
+}
+
+function saveOrder(){
+  if(!state.currentTable){return;}
+  state.currentTable.order=[...state.currentOrder];
+  const sub=state.currentOrder.reduce((a,o)=>a+o.price*o.qty,0);
+  const tax=Math.round(sub*state.settings.tax/100);
+  state.currentTable.amount=sub+tax;
+  if(state.currentOrder.length>0 && state.currentTable.status==='available'){
+    state.currentTable.status='occupied';
+    state.currentTable.openTime=new Date();
+    document.getElementById('tableStatusSelect').value='occupied';
+  }
+  // Sync to Firebase
+  fbSaveTable(state.currentTable);
+  renderTables();
+  updateDashboard();
+  showToast('Order saved!','success');
+}
+
+// ============ BILLING ============
+function generateBill(){
+  if(state.currentOrder.length===0){showToast('No items in order','error');return;}
+  saveOrder();
+  state.currentTable.status='billing';
+  document.getElementById('tableStatusSelect').value='billing';
+  // Sync table status to Firebase
+  fbSaveTable(state.currentTable);
+  renderBillPreview();
+  document.getElementById('orderModal').classList.remove('open');
+  document.getElementById('billModal').classList.add('open');
+  renderTables();
+}
+
+function renderBillPreview(){
+  const s=state.settings;
+  const order=state.currentOrder;
+  const sub=order.reduce((a,o)=>a+o.price*o.qty,0);
+  const tax=Math.round(sub*s.tax/100);
+  const total=sub+tax;
+  const now=new Date();
+  const invNum='INV-'+(++state.invoiceCounter);
+  document.getElementById('billPreview').innerHTML=`
+    <div class="bill-box" id="billContent">
+      <div class="bill-header">
+        <h2>${s.cafeName}</h2>
+        <p>${s.address}</p>
+        <p>${s.contact}</p>
+        <p>PAN: ${s.pan}</p>
+        <p>Email: ${s.email}</p>
+      </div>
+      <div class="bill-row"><span><b>Invoice:</b> ${invNum}</span></div>
+      <div class="bill-row"><span><b>Table:</b> ${state.currentTable?.num||'—'}</span></div>
+      <div class="bill-row"><span><b>Date:</b> ${now.toLocaleDateString()}</span></div>
+      <div class="bill-row"><span><b>Time:</b> ${now.toLocaleTimeString()}</span></div>
+      <div class="bill-items">
+        <div class="bill-item" style="font-weight:700;border-bottom:1px solid #eee;padding-bottom:4px;margin-bottom:4px;">
+          <span class="n">Item</span><span class="q">Qty</span><span class="p">Price</span>
+        </div>
+        ${order.map(o=>`<div class="bill-item"><span class="n">${o.name}</span><span class="q">${o.qty}</span><span class="p">Rs.${o.price*o.qty}</span></div>`).join('')}
+      </div>
+      <div class="bill-row"><span>Subtotal</span><span>Rs. ${sub}</span></div>
+      <div class="bill-row"><span>Tax (${s.tax}%)</span><span>Rs. ${tax}</span></div>
+      <div class="bill-total"><span>TOTAL</span><span>Rs. ${total}</span></div>
+      <div class="bill-row" style="margin-top:8px;"><span>Payment:</span><span id="billPayMethod">${state.selectedPayment}</span></div>
+      <div class="bill-footer">
+        <p>═══════════════════</p>
+        <p>${s.thankYou}</p>
+        <p style="margin-top:4px;">Visit us again!</p>
+        <p style="margin-top:8px;font-size:10px;">${s.website}</p>
+      </div>
+    </div>`;
+  // Store invoice number for payment
+  document.getElementById('billContent').dataset.inv=invNum;
+  document.getElementById('billContent').dataset.sub=sub;
+  document.getElementById('billContent').dataset.tax=tax;
+  document.getElementById('billContent').dataset.total=total;
+}
+
+function selectPayment(btn,method){
+  document.querySelectorAll('.pay-btn').forEach(b=>b.classList.remove('selected'));
+  btn.classList.add('selected');
+  state.selectedPayment=method;
+  const pm=document.getElementById('billPayMethod');
+  if(pm) pm.textContent=method;
+}
+
+function closeBillModal(){document.getElementById('billModal').classList.remove('open');}
+
+function printBill(){
+  const bill = document.getElementById('billContent');
+  if(!bill){ showToast('No bill to print','error'); return; }
+
+  // Clone the bill into the printArea
+  const printArea = document.getElementById('printArea');
+  printArea.innerHTML = '';
+  const clone = bill.cloneNode(true);
+  clone.style.display = 'block';
+  clone.style.maxHeight = 'none';
+  clone.style.overflow = 'visible';
+  printArea.appendChild(clone);
+  printArea.style.display = 'block';
+
+  // Small delay to ensure DOM is ready, then print
+  setTimeout(() => {
+    window.print();
+    // Hide printArea after printing
+    setTimeout(() => { printArea.style.display = 'none'; }, 500);
+  }, 200);
+
+  showToast('Sent to printer!','success');
+}
+
+async function completePayment(){
+  const bill=document.getElementById('billContent');
+  if(!bill){showToast('Generate bill first','error');return;}
+  const inv=bill.dataset.inv;
+  const sub=parseInt(bill.dataset.sub);
+  const tax=parseInt(bill.dataset.tax);
+  const total=parseInt(bill.dataset.total);
+  const now=new Date();
+
+  const orderData = {
+    inv, table:state.currentTable?.num||'—',
+    items:[...state.currentOrder], sub, tax, total,
+    payment:state.selectedPayment, time:now,
+    status:'Completed'
+  };
+
+  // Save to Firebase (or local fallback)
+  await fbSaveOrder(orderData);
+
+  // Clear table
+  if(state.currentTable){
+    state.currentTable.status='available';
+    state.currentTable.order=[];
+    state.currentTable.amount=0;
+    state.currentTable.openTime=null;
+    fbSaveTable(state.currentTable);
+  }
+  state.currentOrder=[];
+  closeBillModal();
+  renderTables();
+  updateDashboard();
+  showToast(`✅ Payment of Rs.${total} received & synced!`, 'success');
+}
+
+// ============ MENU MANAGEMENT ============
+let menuCatFilter='All';
+function renderMenuMgmt(){
+  const cats=['All',...new Set(state.menu.map(i=>i.cat))];
+  document.getElementById('menuCatFilter').innerHTML=cats.map(c=>
+    `<button class="filter-btn ${c===menuCatFilter?'active':''}" onclick="setMenuCatFilter('${c}',this)">${c}</button>`
+  ).join('');
+  const items=menuCatFilter==='All'?state.menu:state.menu.filter(i=>i.cat===menuCatFilter);
+  const grid=document.getElementById('menuMgmtGrid');
+  if(items.length===0){grid.innerHTML='<div class="empty"><div class="icon">📋</div><p>No items</p></div>';return;}
+  grid.innerHTML=items.map(item=>`
+    <div class="menu-mgmt-card">
+      <div class="item-name">${item.name}</div>
+      <div class="item-cat">${item.cat}</div>
+      <div class="item-price">${state.settings.currency} ${item.price}</div>
+      <div class="item-actions">
+        <button class="btn-tiny btn-edit" onclick="editMenuItem(${item.id})">✏️ Edit</button>
+        <button class="btn-tiny btn-del" onclick="deleteMenuItem(${item.id})">🗑️ Delete</button>
+      </div>
+    </div>`).join('');
+}
+function setMenuCatFilter(c,btn){menuCatFilter=c;renderMenuMgmt();}
+
+function showAddItem(){
+  document.getElementById('addItemTitle').textContent='Add Menu Item';
+  document.getElementById('editItemId').value='';
+  document.getElementById('itemName').value='';
+  document.getElementById('itemCategory').value='Coffee';
+  document.getElementById('itemPrice').value='';
+  document.getElementById('addItemModal').classList.add('open');
+}
+function closeAddItem(){document.getElementById('addItemModal').classList.remove('open');}
+
+function editMenuItem(id){
+  const item=state.menu.find(i=>i.id===id);
+  document.getElementById('addItemTitle').textContent='Edit Menu Item';
+  document.getElementById('editItemId').value=id;
+  document.getElementById('itemName').value=item.name;
+  document.getElementById('itemCategory').value=item.cat;
+  document.getElementById('itemPrice').value=item.price;
+  document.getElementById('addItemModal').classList.add('open');
+}
+
+function saveMenuItem(){
+  const name=document.getElementById('itemName').value.trim();
+  const cat=document.getElementById('itemCategory').value;
+  const price=parseInt(document.getElementById('itemPrice').value);
+  if(!name||!price){showToast('Please fill all fields','error');return;}
+  const editId=document.getElementById('editItemId').value;
+  if(editId){
+    const item=state.menu.find(i=>i.id==editId);
+    item.name=name;item.cat=cat;item.price=price;
+    showToast('Item updated!','success');
+  } else {
+    const newId=Math.max(...state.menu.map(i=>i.id),0)+1;
+    state.menu.push({id:newId,name,cat,price});
+    showToast('Item added!','success');
+  }
+  // Sync menu to Firebase
+  fbSaveMenuItems(state.menu);
+  closeAddItem();
+  renderMenuMgmt();
+}
+
+function deleteMenuItem(id){
+  if(confirm('Delete this item?')){
+    state.menu=state.menu.filter(i=>i.id!==id);
+    // Sync menu to Firebase
+    fbSaveMenuItems(state.menu);
+    renderMenuMgmt();
+    showToast('Item deleted','success');
+  }
+}
+
+// ============ DASHBOARD ============
+function updateDashboard(){
+  const occupied=state.tables.filter(t=>t.status==='occupied').length;
+  const billing=state.tables.filter(t=>t.status==='billing').length;
+  const todaySales=state.orders.reduce((a,o)=>a+o.total,0);
+  document.getElementById('statSales').textContent=`${state.settings.currency} ${todaySales}`;
+  document.getElementById('statSalesSub').textContent=`${state.orders.length} orders completed`;
+  document.getElementById('statActive').textContent=occupied;
+  document.getElementById('statPending').textContent=billing;
+  document.getElementById('statOrders').textContent=state.orders.length;
+
+  // table status breakdown
+  const statuses={available:0,occupied:0,billing:0,reserved:0};
+  state.tables.forEach(t=>statuses[t.status]++);
+  const colors={available:getComputedStyle(document.documentElement).getPropertyValue('--green'),occupied:getComputedStyle(document.documentElement).getPropertyValue('--red'),billing:getComputedStyle(document.documentElement).getPropertyValue('--orange'),reserved:getComputedStyle(document.documentElement).getPropertyValue('--blue')};
+  document.getElementById('dashTableStatus').innerHTML=Object.entries(statuses).map(([s,c])=>`
+    <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border);">
+      <div style="display:flex;align-items:center;gap:8px;">
+        <div style="width:10px;height:10px;border-radius:50%;background:${colors[s]||'#888'}"></div>
+        <span style="font-size:13px;color:var(--text2)">${statusLabel(s)}</span>
+      </div>
+      <span style="font-size:14px;font-weight:600;">${c}</span>
+    </div>`).join('');
+
+  // recent orders
+  const tbody=document.getElementById('recentOrdersTable');
+  if(state.orders.length===0){tbody.innerHTML='<tr><td colspan="6" style="text-align:center;padding:20px;color:var(--text3)">No orders yet today</td></tr>';return;}
+  tbody.innerHTML=[...state.orders].reverse().slice(0,8).map(o=>`
+    <tr>
+      <td>${o.inv}</td>
+      <td>${o.table}</td>
+      <td>${o.items.length} items</td>
+      <td><b>${state.settings.currency} ${o.total}</b></td>
+      <td>${o.payment}</td>
+      <td>${o.time.toLocaleTimeString()}</td>
+    </tr>`).join('');
+}
+
+function buildWeekChart(){
+  const days=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+  const vals=[4200,5800,3900,7200,8500,12000,9400];
+  const max=Math.max(...vals);
+  document.getElementById('weekChart').innerHTML=days.map((d,i)=>`
+    <div class="bar-wrap">
+      <div class="bar-val">Rs.${(vals[i]/1000).toFixed(1)}k</div>
+      <div class="bar" style="height:${(vals[i]/max)*100}%"></div>
+      <div class="bar-label">${d}</div>
+    </div>`).join('');
+}
+
+// ============ REPORTS ============
+function updateReports(){
+  const total=state.orders.reduce((a,o)=>a+o.total,0);
+  const totalTax=state.orders.reduce((a,o)=>a+o.tax,0);
+  const totalSub=state.orders.reduce((a,o)=>a+o.sub,0);
+  document.getElementById('repRevenue').textContent=`${state.settings.currency} ${total}`;
+  document.getElementById('repOrders').textContent=state.orders.length;
+  document.getElementById('repTax').textContent=`${state.settings.currency} ${totalTax}`;
+
+  // Excel-style daily table
+  const tbody=document.getElementById('excelTableBody');
+  const tfoot=document.getElementById('excelTableFoot');
+  if(state.orders.length===0){
+    tbody.innerHTML='<tr><td colspan="11" style="text-align:center;padding:30px;color:var(--text3);border:1px solid #2d4a3a;">No records yet. Complete an order to see it here.</td></tr>';
+    tfoot.style.display='none';
+  } else {
+    const rowBg1='#1a1612'; const rowBg2='#1e1c17';
+    tbody.innerHTML=state.orders.map((o,i)=>{
+      const d=new Date(o.time);
+      const dateStr=d.toLocaleDateString('en-GB',{day:'2-digit',month:'2-digit',year:'numeric'});
+      const timeStr=d.toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit',hour12:true});
+      const itemsStr=o.items.map(it=>`${it.name} x${it.qty}`).join(' | ');
+      const bg=i%2===0?rowBg1:rowBg2;
+      return `<tr style="background:${bg};">
+        <td style="padding:9px 12px;border:1px solid #2d4a3a;text-align:center;color:var(--text3);">${i+1}</td>
+        <td style="padding:9px 12px;border:1px solid #2d4a3a;">${dateStr}</td>
+        <td style="padding:9px 12px;border:1px solid #2d4a3a;color:var(--text2);">${timeStr}</td>
+        <td style="padding:9px 12px;border:1px solid #2d4a3a;color:var(--accent);font-weight:600;">${o.inv}</td>
+        <td style="padding:9px 12px;border:1px solid #2d4a3a;text-align:center;font-weight:600;">${o.table}</td>
+        <td style="padding:9px 12px;border:1px solid #2d4a3a;color:var(--text2);font-size:12px;">${itemsStr}</td>
+        <td style="padding:9px 12px;border:1px solid #2d4a3a;text-align:right;">${o.sub}</td>
+        <td style="padding:9px 12px;border:1px solid #2d4a3a;text-align:right;color:var(--text2);">${o.tax}</td>
+        <td style="padding:9px 12px;border:1px solid #2d4a3a;text-align:right;font-weight:700;color:#4caf7d;font-size:14px;">${o.total}</td>
+        <td style="padding:9px 12px;border:1px solid #2d4a3a;text-align:center;">${o.payment}</td>
+        <td style="padding:9px 12px;border:1px solid #2d4a3a;text-align:center;color:#4caf7d;font-size:12px;">✅ Paid</td>
+      </tr>`;
+    }).join('');
+    tfoot.style.display='';
+    document.getElementById('footSub').textContent=totalSub;
+    document.getElementById('footTax').textContent=totalTax;
+    document.getElementById('footTotal').textContent=total;
+    document.getElementById('footOrders').textContent=`${state.orders.length} order${state.orders.length!==1?'s':''}`;
+  }
+
+  // Top items
+  const itemSales={};
+  state.orders.forEach(o=>o.items.forEach(item=>{
+    const menuItem=state.menu.find(m=>m.id===item.itemId);
+    const cat=menuItem?menuItem.cat:'—';
+    if(!itemSales[item.name]) itemSales[item.name]={cat,qty:0,rev:0};
+    itemSales[item.name].qty+=item.qty;
+    itemSales[item.name].rev+=item.price*item.qty;
+  }));
+  const sorted=Object.entries(itemSales).sort((a,b)=>b[1].qty-a[1].qty);
+  const topBody=document.getElementById('topItemsTable');
+  if(sorted.length===0){topBody.innerHTML='<tr><td colspan="4" style="text-align:center;padding:20px;color:var(--text3)">No data yet</td></tr>';}
+  else { topBody.innerHTML=sorted.map(([name,d],i)=>`<tr><td>${i+1}. ${name}</td><td>${d.cat}</td><td><b>${d.qty}</b></td><td>${state.settings.currency} ${d.rev}</td></tr>`).join(''); }
+}
+
+function renderOrderHistory(){
+  const tbody=document.getElementById('orderHistoryTable');
+  if(state.orders.length===0){tbody.innerHTML='<tr><td colspan="9" style="text-align:center;padding:30px;color:var(--text3)">No orders recorded yet</td></tr>';return;}
+  tbody.innerHTML=[...state.orders].reverse().map(o=>`
+    <tr>
+      <td>${o.inv}</td>
+      <td>${o.table}</td>
+      <td style="font-size:12px;">${o.items.map(i=>i.name).join(', ')}</td>
+      <td>${state.settings.currency} ${o.sub}</td>
+      <td>${state.settings.currency} ${o.tax}</td>
+      <td><b>${state.settings.currency} ${o.total}</b></td>
+      <td>${o.payment}</td>
+      <td><span class="badge badge-green">${o.status}</span></td>
+      <td>${o.time.toLocaleTimeString()}</td>
+    </tr>`).join('');
+}
+
+function selectExcelTable(){
+  const table=document.getElementById('excelTable');
+  const range=document.createRange();
+  range.selectNode(table);
+  window.getSelection().removeAllRanges();
+  window.getSelection().addRange(range);
+  showToast('Table selected! Press Ctrl+C to copy','success');
+}
+
+function copyExcelTable(){
+  // Build tab-separated text for Excel paste
+  let tsv='S.N.\tDATE\tTIME\tINVOICE #\tTABLE\tITEMS ORDERED\tSUBTOTAL (Rs.)\tTAX (Rs.)\tTOTAL (Rs.)\tPAYMENT METHOD\tSTATUS\n';
+  if(state.orders.length===0){showToast('No records to copy yet','error');return;}
+  state.orders.forEach((o,i)=>{
+    const d=new Date(o.time);
+    const dateStr=d.toLocaleDateString('en-GB',{day:'2-digit',month:'2-digit',year:'numeric'});
+    const timeStr=d.toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit',hour12:true});
+    const itemsStr=o.items.map(it=>`${it.name} x${it.qty}`).join(' | ');
+    tsv+=`${i+1}\t${dateStr}\t${timeStr}\t${o.inv}\t${o.table}\t${itemsStr}\t${o.sub}\t${o.tax}\t${o.total}\t${o.payment}\tPaid\n`;
+  });
+  // Totals row
+  const totalSub=state.orders.reduce((a,o)=>a+o.sub,0);
+  const totalTax=state.orders.reduce((a,o)=>a+o.tax,0);
+  const total=state.orders.reduce((a,o)=>a+o.total,0);
+  tsv+=`\t\t\t\t\tDAILY TOTALS\t${totalSub}\t${totalTax}\t${total}\t${state.orders.length} orders\t\n`;
+
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(tsv).then(()=>{
+      showToast('✅ Copied! Open Excel and press Ctrl+V','success');
+    }).catch(()=>fallbackCopy(tsv));
+  } else { fallbackCopy(tsv); }
+}
+
+function fallbackCopy(text){
+  const ta=document.createElement('textarea');
+  ta.value=text; ta.style.position='fixed'; ta.style.opacity='0';
+  document.body.appendChild(ta); ta.select();
+  document.execCommand('copy');
+  document.body.removeChild(ta);
+  showToast('✅ Copied! Open Excel and press Ctrl+V','success');
+}
+
+function exportReport(type){
+  if(type==='csv'){
+    let csv='S.N.,Date,Time,Invoice,Table,Items,Subtotal,Tax,Total,Payment,Status\n';
+    state.orders.forEach((o,i)=>{
+      const d=new Date(o.time);
+      const dateStr=d.toLocaleDateString('en-GB');
+      const timeStr=d.toLocaleTimeString();
+      const itemsStr='"'+o.items.map(it=>`${it.name} x${it.qty}`).join(' | ')+'"';
+      csv+=`${i+1},${dateStr},${timeStr},${o.inv},${o.table},${itemsStr},${o.sub},${o.tax},${o.total},${o.payment},Paid\n`;
+    });
+    const totalSub=state.orders.reduce((a,o)=>a+o.sub,0);
+    const totalTax=state.orders.reduce((a,o)=>a+o.tax,0);
+    const total=state.orders.reduce((a,o)=>a+o.total,0);
+    csv+=`,,,,,"DAILY TOTALS",${totalSub},${totalTax},${total},,\n`;
+    const a=document.createElement('a');
+    a.href='data:text/csv;charset=utf-8,\uFEFF'+encodeURIComponent(csv);
+    a.download=`localcafe-records-${new Date().toLocaleDateString('en-GB').replace(/\//g,'-')}.csv`;
+    a.click();
+    showToast('CSV downloaded — open in Excel!','success');
+  }
+}
+
+// ============ SETTINGS ============
+function saveSettings(){
+  state.settings.cafeName=document.getElementById('setCafeName').value;
+  state.settings.address=document.getElementById('setAddress').value;
+  state.settings.contact=document.getElementById('setContact').value;
+  state.settings.pan=document.getElementById('setPAN').value;
+  state.settings.email=document.getElementById('setEmail').value;
+  state.settings.website=document.getElementById('setWebsite').value;
+  state.settings.tax=parseInt(document.getElementById('setTax').value)||13;
+  state.settings.currency=document.getElementById('setCurrency').value;
+  state.settings.printer=parseInt(document.getElementById('setPrinter').value);
+  state.settings.thankYou=document.getElementById('setThankYou').value;
+  // Sync settings to Firebase
+  fbSaveSettings(state.settings);
+  showToast('Settings saved & synced!','success');
+  renderMenuMgmt();
+  updateDashboard();
+}
+
+// ============ MERGE TABLES ============
+function showMergeModal(){showToast('Select two tables to merge — feature demo','success');}
+
+// ============ TOAST ============
+function showToast(msg,type='success'){
+  const t=document.getElementById('toast');
+  t.textContent=msg;
+  t.className='show '+(type==='success'?'success':'error');
+  setTimeout(()=>t.className='',2500);
+}
+
+// Close modals on overlay click
+document.getElementById('orderModal').addEventListener('click',function(e){if(e.target===this)closeOrderModal();});
+document.getElementById('billModal').addEventListener('click',function(e){if(e.target===this)closeBillModal();});
+document.getElementById('addItemModal').addEventListener('click',function(e){if(e.target===this)closeAddItem();});
+
+// Keyboard
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'){closeOrderModal();closeBillModal();closeAddItem();}
+});
+</script>
+</body>
+</html>
